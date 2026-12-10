@@ -1000,8 +1000,10 @@ def secact_activity_inference(
     gene_col : str or int, optional
         Column containing gene symbols (if not row index).
         Use gene_col=0 if genes are in the first column.
-    backend : str, default="numpy"
-        Computation backend ("numpy" or "cupy").
+    backend : {"auto", "numpy", "cupy", "omp", "cuda_native"}, default="numpy"
+        Computation backend, as in :func:`secactpy.ridge.ridge`: SecActpy's own
+        "numpy" / "cupy", or "omp" / "cuda_native" from the optional flashregpy
+        package (``pip install 'secactpy[fast]'``).
     rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
         The RNG that generates the permutation table.
 
