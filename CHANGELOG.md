@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **`secact_activity_inference` (bulk) defaults to `backend="auto"`** (was `"numpy"`), like every
+  other entry point; its docstring lists all backends. `auto` picks cuda_native > cupy > omp > numpy,
+  the first available. Results match the numpy backend within the backend tolerance (beta/se 1e-10,
+  zscore 1e-8; permutation p-values identical for the same `rng_method`). Pass `backend="numpy"` for
+  the previous behaviour. Version 0.4.0.
 - **Compiled backends now come from the optional flashregpy package.** SecActpy's own
   backends are `numpy` and `cupy`. `backend="omp"` (C + OpenMP CPU kernel) and
   `backend="cuda_native"` (CUDA kernel) delegate to `flashregpy.ridge` and need
