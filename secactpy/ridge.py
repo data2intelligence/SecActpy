@@ -215,6 +215,15 @@ def _ridge_flashregpy(X, Y, lambda_, n_rand, seed, rng_method, use_cache, verbos
     return {k: np.asarray(out[k]) for k in ("beta", "se", "zscore", "pvalue")}
 
 
+def _check_finite(a, name):
+    """Refuse NaN/inf: they would propagate (or be zeroed downstream) without a trace."""
+    if not np.isfinite(a).all():
+        n_bad = int(np.size(a) - np.count_nonzero(np.isfinite(a)))
+        raise ValueError(
+            f"{name} contains {n_bad} non-finite value(s) (NaN or inf). Remove or impute "
+            f"them explicitly before calling ridge().")
+
+
 def _free_gpu_memory():
     """Free CuPy device and pinned memory pools."""
     if cp is not None:
@@ -377,6 +386,8 @@ def ridge(
     - Same number of permutations
     - rng_method="mt19937" (the default here and in SecAct R)
 
+    X and Y must be finite; NaN/inf raise ValueError.
+
     The algorithm uses Cholesky decomposition for numerical stability,
     matching R SecAct's GSL-based implementation.
     """
@@ -407,6 +418,8 @@ def ridge(
         raise ValueError(f"lambda_ must be >= 0, got {lambda_}")
     if n_rand < 0:
         raise ValueError(f"n_rand must be >= 0, got {n_rand}")
+    _check_finite(X, "X")
+    _check_finite(Y.data if is_sparse_Y else Y, "Y")
 
     n_genes, n_features = X.shape
     n_samples = Y.shape[1]

@@ -1061,7 +1061,9 @@ def secact_activity_inference(
     Raises
     ------
     ValueError
-        If ``output_path`` is set without ``batch_size``.
+        If ``output_path`` is set without ``batch_size``, if fewer than two genes
+        overlap the signature, or if the expression or signature has NaN/inf values
+        on the overlapping genes (they are not imputed silently).
 
     Examples
     --------
@@ -1200,6 +1202,18 @@ def secact_activity_inference(
     # --- Step 6: Subset to common genes ---
     X_aligned = X.loc[common_genes].astype(np.float64)
     Y_aligned = Y.loc[common_genes].astype(np.float64)
+
+    # NaN/inf in the inputs would otherwise be zeroed by Step 8 (meant only for constant
+    # columns) and give finite but meaningless activities for the affected samples.
+    for _name, _df in (("input_profile (after differential/centering)", Y_aligned),
+                       ("signature", X_aligned)):
+        _bad = ~np.isfinite(_df.to_numpy())
+        if _bad.any():
+            _cols = list(_df.columns[_bad.any(axis=0)][:5])
+            raise ValueError(
+                f"{_name} has {int(_bad.sum())} non-finite value(s) (NaN or inf) on the "
+                f"overlapping genes, e.g. in columns {_cols}. Remove or impute them explicitly "
+                f"(for example expression.fillna(0) or expression.dropna()).")
 
     # --- Step 7: Scale (z-score normalize columns) ---
     # R's scale() function: (x - mean) / sd where sd uses n-1 denominator (ddof=1)
