@@ -434,7 +434,7 @@ def secact_activity(
     scale: Literal["zscore", "center", "none"] = "zscore",
     backend: Literal["auto", "numpy", "cupy", "omp", "cuda_native"] = "auto",
     min_genes: int = 10,
-    rng_method: Literal["srand", "gsl", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     batch_size: Optional[int] = None,
     sparse_mode: bool = False,
@@ -474,12 +474,14 @@ def secact_activity(
         package (``pip install 'secactpy[fast]'``).
     min_genes : int, default=10
         Minimum number of overlapping genes required.
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 (cross-language canonical
-          name shared with the flashreg / flashregpy accelerators)
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False
@@ -937,7 +939,7 @@ def secact_activity_inference(
     sig_filter: bool = False,
     gene_col: Optional[Union[str, int]] = None,
     backend: str = "auto",
-    rng_method: Literal["srand", "gsl", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     batch_size: Optional[int] = None,
     output_path: Optional[str] = None,
@@ -1004,12 +1006,14 @@ def secact_activity_inference(
         Computation backend, as in :func:`secactpy.ridge.ridge`: SecActpy's own
         "numpy" / "cupy", or "omp" / "cuda_native" from the optional flashregpy
         package (``pip install 'secactpy[fast]'``).
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 (cross-language canonical
-          name shared with the flashreg / flashregpy accelerators)
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False
@@ -1338,7 +1342,7 @@ def secact_activity_inference_scrnaseq(
     seed: int = 0,
     sig_filter: bool = False,
     backend: str = "auto",
-    rng_method: Literal["srand", "gsl", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     batch_size: Optional[int] = None,
     output_path: Optional[str] = None,
@@ -1384,12 +1388,14 @@ def secact_activity_inference_scrnaseq(
         If True, filter signatures by available genes.
     backend : str, default="auto"
         Computation backend: "auto", "numpy", "cupy".
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 (cross-language canonical
-          name shared with the flashreg / flashregpy accelerators)
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False
@@ -1990,7 +1996,7 @@ def secact_activity_inference_st(
     sig_filter: bool = False,
     min_genes: int = 0,
     backend: str = "auto",
-    rng_method: Literal["srand", "gsl", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     batch_size: Optional[int] = None,
     output_path: Optional[str] = None,
@@ -2045,12 +2051,14 @@ def secact_activity_inference_st(
         Minimum genes per spot (only used if input_data is a path).
     backend : str, default="auto"
         Computation backend: "auto", "numpy", "cupy".
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 (cross-language canonical
-          name shared with the flashreg / flashregpy accelerators)
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False

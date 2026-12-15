@@ -12,7 +12,7 @@ Python implementation of [SecAct](https://github.com/data2intelligence/SecAct) f
 
 ## Key Features
 
-- **SecAct Compatible**: Matches R SecAct (with RidgeFast/RidgeCuda accelerators) on the same platform (`rng_method='srand'`)
+- **SecAct Compatible**: Matches SecAct R's default (`rng_method='mt19937'`, the SecActpy default since 0.4.0) on every platform
 - **GPU Acceleration**: Optional CuPy backend for large-scale analysis
 - **Million-Sample Scale**: Batch processing with streaming output for massive datasets
 - **Built-in Signatures**: Includes SecAct and CytoSig signature matrices

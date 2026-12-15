@@ -246,7 +246,7 @@ def ridge(
     n_rand: int = DEFAULT_NRAND,
     seed: int = DEFAULT_SEED,
     backend: Literal["auto", "numpy", "cupy", "omp", "cuda_native"] = "auto",
-    rng_method: Literal["srand", "gsl", "mt19937", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     sparse_mode: bool = False,
     col_center: bool = True,
@@ -304,14 +304,14 @@ def ridge(
           flashregpy package: ``pip install 'secactpy[fast]'``)
         - "cuda_native": flashregpy's CUDA kernel (needs flashregpy and a GPU)
         - "auto": cuda_native > cupy > omp > numpy, the first available
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 generator. ``"mt19937"`` is
-          the cross-language canonical name used by the flashreg /
-          flashregpy accelerators, accepted here so a configuration can be
-          shared verbatim across the packages.
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False
@@ -371,10 +371,11 @@ def ridge(
 
     Notes
     -----
-    Results are identical to R SecAct when using:
+    Results are identical to SecAct R's defaults when using:
     - Same seed (default: 0)
     - Same lambda value
     - Same number of permutations
+    - rng_method="mt19937" (the default here and in SecAct R)
 
     The algorithm uses Cholesky decomposition for numerical stability,
     matching R SecAct's GSL-based implementation.
@@ -1271,7 +1272,7 @@ def ridge_with_precomputed_T(
     Y: np.ndarray,
     n_rand: int = DEFAULT_NRAND,
     seed: int = DEFAULT_SEED,
-    rng_method: Literal["srand", "gsl", "mt19937", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
 ) -> dict[str, np.ndarray]:
     """
     Ridge regression using precomputed projection matrix.
@@ -1291,11 +1292,12 @@ def ridge_with_precomputed_T(
         Number of permutations.
     seed : int, default=0
         Random seed.
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
-        RNG backend. "srand" matches R SecAct; "gsl"/"mt19937" is the GSL
-        MT19937 generator shared with the flashreg accelerators
-        (cross-platform reproducible); "numpy" (or None) is fast and
-        non-reproducible.
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
+        RNG backend. "mt19937"/"gsl" (default) is the GSL MT19937 generator of
+        SecAct R's default and the flashreg accelerators (cross-platform
+        reproducible); "srand" (C stdlib rand) matches SecAct R only via its
+        RidgeFast/RidgeCuda srand path on the same platform; "numpy" (or None)
+        is fast and non-reproducible.
 
     Returns
     -------

@@ -1,20 +1,22 @@
 # Reproducibility
 
-SecActPy supports three RNG backends via the `rng_method` parameter, each
-offering different trade-offs between R compatibility and performance:
+SecActPy supports three RNG backends via the `rng_method` parameter. They share
+SecAct's Fisher–Yates shuffle and differ only in the source of random numbers:
 
 | `rng_method` | Description | Use case |
 |---|---|---|
-| `'srand'` | C stdlib `srand()`/`rand()` via ctypes | Match R SecAct (with RidgeFast/RidgeCuda accelerators) results **on the same platform** |
-| `'gsl'` | Mersenne Twister (GSL-compatible) | **Cross-platform** reproducibility within SecActPy |
+| `'mt19937'` (default; alias `'gsl'`) | GSL-compatible Mersenne Twister | **Matches SecAct R's default** (`rng_method="mt19937"`, any R backend), on every platform |
+| `'srand'` | C stdlib `srand()`/`rand()` via ctypes | Matches SecAct R run with `rng_method="srand"` (RidgeFast/RidgeCuda only), **on the same platform**; the SecActpy 0.2.x–0.3.x default |
 | `'numpy'` | Native NumPy RNG (~70x faster) | Fast analysis when reproducibility with R is not needed |
 
-## Matching R SecAct output (with RidgeFast/RidgeCuda accelerators)
+## Matching SecAct R (default)
 
-To reproduce R SecAct results on the same machine, use `rng_method='srand'`.
-This uses the C standard library's `rand()` function, which matches R's internal
-RNG on the same platform. Note that C `rand()` implementations differ across
-operating systems, so results are platform-dependent.
+SecAct R's `SecAct.activity.inference(..., rng_method = "mt19937")` is the R
+default, and `mt19937` is the only generator its pure-R path (`backend = "cpu-pure"`)
+supports. SecActPy's default draws the same permutation table, so with the same
+inputs, `lambda`, `nrand` and `seed`, beta / se / zscore agree to ~1e-12 and the
+permutation p-values are identical. `tests/test_secact_r_parity.py` checks this
+against goldens generated once from SecAct R (`scripts/generate_secact_r_goldens.R`).
 
 ```python
 result = secact_activity_inference(
@@ -23,23 +25,21 @@ result = secact_activity_inference(
     sig_matrix="secact",
     lambda_=5e5,
     n_rand=1000,
-    seed=0,
-    rng_method="srand",  # Match R SecAct on same platform
+    seed=0,            # rng_method="mt19937" is the default
 )
 ```
 
-## Cross-platform reproducibility
+## SecActPy ≤ 0.3.x results and the `srand` path
 
-The `rng_method='gsl'` backend uses a portable Mersenne Twister
-implementation that produces identical results across all platforms (Linux,
-macOS, Windows). This does **not** match R output, but guarantees consistent
-SecActPy results everywhere.
+Before 0.4.0 the default was `rng_method='srand'` (C `rand()`), which matches
+SecAct R only when R is run with `rng_method = "srand"` through its RidgeFast /
+RidgeCuda accelerators, and only on the same platform (C `rand()` is
+libc-specific). With the old default, z-scores differ from SecAct R's default by up
+to ~8 on real data. To reproduce a result produced by SecActPy ≤ 0.3.x, pass
+`rng_method="srand"` explicitly:
 
 ```python
-result = secact_activity_inference(
-    expression,
-    rng_method="gsl",  # Cross-platform reproducible
-)
+result = secact_activity_inference(expression, rng_method="srand")
 ```
 
 ## Fastest analysis

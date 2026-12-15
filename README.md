@@ -13,7 +13,7 @@ Python implementation of [SecAct](https://github.com/data2intelligence/SecAct) f
 SecActpy ships its own high-performance ridge-regression + permutation-testing core (`numpy` and CuPy backends), which is what makes atlas-scale (millions of cells) activity inference tractable: permutation nulls that project to days–months on naïve refit-per-permutation solvers finish in minutes on GPU. That core is the same algorithm family as [**FlashRegPy**](https://github.com/data2intelligence/FlashRegPy) — a standalone, ultra-fast ridge engine that packages the regression for reuse outside activity inference. The two are sibling implementations kept numerically consistent, and SecActpy can be **consolidated onto the FlashRegPy engine**. Rule of thumb: use SecActpy for secreted-protein / cytokine **activity** scores; use FlashRegPy directly when you need the raw regression (β / SE / z / p).
 
 **Key Features:**
-- **SecAct Compatible**: Matches R SecAct on the same platform (`rng_method='srand'`)
+- **SecAct Compatible**: Matches SecAct R's default (`rng_method='mt19937'`, the default since 0.4.0) on every platform; a committed R golden test guards it
 - **GPU Acceleration**: Optional CuPy backend for large-scale analysis
 - **Million-Sample Scale**: Batch processing with streaming output for massive datasets
 - **Streaming H5AD**: Two-pass chunk reading for >5M-cell datasets without loading the full matrix (~3 GB peak vs ~200 GB)
@@ -321,16 +321,16 @@ SecActPy supports three RNG backends for different reproducibility needs:
 
 | `rng_method` | Description | Use case |
 |---|---|---|
-| `'srand'` | C stdlib `srand()`/`rand()` via ctypes | Match R SecAct (with RidgeFast/RidgeCuda) results **on the same platform** |
-| `'gsl'` | Mersenne Twister (GSL-compatible) | **Cross-platform** reproducibility within SecActPy |
+| `'mt19937'` (default; alias `'gsl'`) | GSL-compatible Mersenne Twister | **Matches SecAct R's default** (`rng_method="mt19937"`, any R backend), on every platform |
+| `'srand'` | C stdlib `srand()`/`rand()` via ctypes | Matches SecAct R run with `rng_method="srand"` (RidgeFast/RidgeCuda only), **on the same platform**; the SecActpy 0.2.x–0.3.x default |
 | `'numpy'` | Native NumPy RNG (~70x faster) | Fast analysis when reproducibility with R is not needed |
 
 ```python
-# Match R SecAct on same platform (default)
-result = secact_activity_inference(expr, rng_method="srand")
+# Default: SecAct R's default generator (MT19937), identical on every platform
+result = secact_activity_inference(expr)            # rng_method="mt19937"
 
-# Cross-platform reproducible
-result = secact_activity_inference(expr, rng_method="gsl")
+# SecActpy <= 0.3.x default / SecAct R with RidgeFast + rng_method="srand"
+result = secact_activity_inference(expr, rng_method="srand")
 
 # Fastest (~70x faster permutations)
 result = secact_activity_inference(expr, rng_method="numpy")

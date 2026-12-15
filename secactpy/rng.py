@@ -5,9 +5,13 @@ This module provides three RNG backends that all use the same Fisher-Yates
 shuffle algorithm (matching R SecAct's C code) but differ in their source of
 random numbers:
 
-1. CStdlibRNG  -- C stdlib srand()/rand() via ctypes, matches R SecAct exactly
-                   on the same platform (rng_method="srand", the default)
-2. GSLRNG      -- Pure Python GSL MT19937, matches GSL's gsl_rng_mt19937
+1. GSLRNG      -- Pure Python GSL MT19937, matches GSL's gsl_rng_mt19937
+                   (rng_method="mt19937" / "gsl", the default). This is the
+                   generator of SecAct R's default (rng_method="mt19937") and
+                   its only pure-R option, and of the flashreg accelerators.
+2. CStdlibRNG  -- C stdlib srand()/rand() via ctypes (rng_method="srand").
+                   Matches SecAct R only when R runs rng_method="srand" through
+                   RidgeFast/RidgeCuda, and only on the same platform (libc).
 3. NumpyRNG    -- NumPy's MT19937 BitGenerator (fast, no R compatibility)
 
 All three share the same shuffle formula from R SecAct's C code:
@@ -22,23 +26,22 @@ The only difference is what "rand()" and "RAND_MAX" are:
 - GSLRNG:      MT19937 genrand_int32(), RAND_MAX = 0xFFFFFFFF
 - NumpyRNG:    NumPy MT19937 integers(), RAND_MAX = 0xFFFFFFFF
 
-IMPORTANT: Only CStdlibRNG matches R SecAct's output (on the same platform),
-because R SecAct uses C stdlib rand(), not GSL, for random number generation.
-
-NOTE: Cached permutation tables generated with the old GSLRNG-based default
-will have different values from CStdlibRNG. Clear caches after upgrading:
-    secactpy.clear_perm_cache()
+SecAct R's default (rng_method="mt19937", backend "cpu-pure" or any
+accelerator) is reproduced by GSLRNG. Since SecActpy 0.4.0 that is also the
+SecActpy default; 0.2.x-0.3.x defaulted to "srand". Cached tables carry the
+generator in their file name, so a cache built with one generator is never
+served for another.
 
 Usage:
 ------
     >>> from secactpy.rng import GSLRNG, CStdlibRNG, generate_permutation_table
     >>>
-    >>> # Match R SecAct exactly (default)
-    >>> rng = CStdlibRNG(seed=0)
+    >>> # SecAct R's default generator (SecActpy default, rng_method="mt19937")
+    >>> rng = GSLRNG(seed=0)
     >>> table = rng.permutation_table(n=1000, n_perm=1000)
     >>>
-    >>> # Old GSL-compatible behavior
-    >>> rng = GSLRNG(seed=0)
+    >>> # C stdlib rand() (rng_method="srand"; RidgeFast/RidgeCuda srand path)
+    >>> rng = CStdlibRNG(seed=0)
     >>> table = rng.permutation_table(n=1000, n_perm=1000)
 """
 
@@ -98,7 +101,7 @@ def _cache_rng(rng_method: str) -> str:
 
 
 def _get_cache_filename(n: int, n_perm: int, seed: int, inverse: bool,
-                        rng_method: str = "srand") -> str:
+                        rng_method: str = "mt19937") -> str:
     """Generate cache filename.
 
     The generator is part of the name: a table built with one generator must never be
@@ -327,8 +330,9 @@ class CStdlibRNG(_BaseRNG):
     """
     RNG using C stdlib srand()/rand() via ctypes.
 
-    This matches R SecAct's C code exactly (on the same platform), because
-    R SecAct uses srand(0)/rand() from the C standard library, NOT GSL.
+    This matches SecAct R only when R is run with rng_method="srand", which
+    needs its RidgeFast/RidgeCuda accelerators (the pure-R path supports only
+    "mt19937"), and only on the same platform, since rand() is libc-defined.
 
     Parameters
     ----------
@@ -385,8 +389,8 @@ class GSLRNG(_BaseRNG):
     GSL treats seed=0 specially by using 4357 as the default seed.
     This matches that behavior exactly.
 
-    NOTE: This RNG does NOT match R SecAct's output because R SecAct uses
-    C stdlib rand(), not GSL MT19937. Use CStdlibRNG for R compatibility.
+    This is the generator of SecAct R's default (rng_method="mt19937") and
+    the SecActpy default; it is portable across platforms.
     """
 
     def __init__(self, seed: int = 0):
@@ -485,9 +489,11 @@ def generate_permutation_table(
     seed: int = 0
 ) -> np.ndarray:
     """
-    Generate permutation table matching R SecAct.
+    Generate a permutation table with the C stdlib generator ("srand").
 
-    Uses CStdlibRNG (C stdlib rand()) which matches R SecAct's C code.
+    Uses CStdlibRNG (C stdlib rand(), rng_method="srand"). For SecAct R's
+    default generator use ``GSLRNG(seed).permutation_table`` or
+    ``get_cached_perm_table(..., rng_method="mt19937")``.
 
     Parameters
     ----------
@@ -521,7 +527,9 @@ def generate_inverse_permutation_table(
     """
     Generate inverse permutation table for T-column permutation.
 
-    Uses CStdlibRNG (C stdlib rand()) which matches R SecAct's C code.
+    Uses CStdlibRNG (C stdlib rand(), rng_method="srand"). For SecAct R's
+    default generator use ``GSLRNG(seed).permutation_table`` or
+    ``get_cached_perm_table(..., rng_method="mt19937")``.
 
     This generates the inverse of each permutation, enabling T-column
     permutation which is mathematically equivalent to Y-row permutation:
@@ -654,7 +662,7 @@ def get_cached_perm_table(
     cache_dir: str = None,
     force_regenerate: bool = False,
     verbose: bool = True,
-    rng_method: str = "srand",
+    rng_method: str = "mt19937",
 ) -> np.ndarray:
     """
     Get permutation table, loading from cache if available.
@@ -673,7 +681,7 @@ def get_cached_perm_table(
         If True, regenerate even if cache exists.
     verbose : bool, default=True
         Print progress messages.
-    rng_method : {"srand", "gsl", "mt19937"}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand"}, default="mt19937"
         Generator the table is built with; also part of the cache file name, so a table
         built with one generator is never served for another.
 
@@ -735,7 +743,7 @@ def get_cached_inverse_perm_table(
     cache_dir: str = None,
     force_regenerate: bool = False,
     verbose: bool = True,
-    rng_method: str = "srand",
+    rng_method: str = "mt19937",
 ) -> np.ndarray:
     """
     Get inverse permutation table, loading from cache if available.
@@ -757,7 +765,7 @@ def get_cached_inverse_perm_table(
         If True, regenerate even if cache exists.
     verbose : bool, default=True
         Print progress messages.
-    rng_method : {"srand", "gsl", "mt19937"}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand"}, default="mt19937"
         Generator the table is built with; also part of the cache file name, so a table
         built with one generator is never served for another.
 
