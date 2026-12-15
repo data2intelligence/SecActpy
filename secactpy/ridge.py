@@ -105,7 +105,9 @@ except Exception as e:
 # Optional accelerator: flashregpy. SecActpy's own backends are numpy and cupy.
 # The compiled backends -- "omp" (C+OpenMP, CPU) and "cuda_native" (CUDA, GPU) --
 # come from the flashregpy package and are available only when it is installed
-# (`pip install secactpy[fast]`). SecAct R does the same with FlashReg::ridge.
+# (it is not on PyPI; install from its tag:
+#   pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1").
+# SecAct R does the same with FlashReg::ridge.
 try:
     import flashregpy as _flashregpy
     FLASHREGPY_AVAILABLE = True
@@ -126,7 +128,7 @@ def _flashregpy_backend_error(backend: str) -> "str | None":
         return (f"backend={backend!r} is provided by the optional flashregpy package, "
                 f"which is not importable"
                 + (f" ({FLASHREGPY_INIT_ERROR})" if FLASHREGPY_INIT_ERROR else "")
-                + ". Install it with: pip install 'secactpy[fast]'. SecActpy's own "
+                + ". Install it with: pip install \"flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1\" (flashregpy is not on PyPI). SecActpy's own "
                 "backends are 'numpy' and 'cupy'.")
     try:
         _flashregpy.resolve_backend(backend)
@@ -185,7 +187,7 @@ def resolve_backend(backend: str) -> str:
         if CUPY_INIT_ERROR:
             error_msg += f" GPU initialization failed: {CUPY_INIT_ERROR}"
         else:
-            error_msg += " Install CuPy with: pip install cupy-cuda11x (or cupy-cuda12x)"
+            error_msg += " Install CuPy with: pip install 'secactpy[gpu]' (cupy-cuda12x; cupy-cuda11x for CUDA 11)"
         raise ImportError(error_msg)
     if backend in _FLASHREGPY_BACKENDS:
         err = _flashregpy_backend_error(backend)
@@ -310,7 +312,7 @@ def ridge(
         - "numpy": SecActpy's CPU implementation (always available)
         - "cupy": SecActpy's GPU implementation (needs CuPy and a GPU)
         - "omp": flashregpy's C+OpenMP CPU kernel (needs the optional
-          flashregpy package: ``pip install 'secactpy[fast]'``)
+          flashregpy package: ``pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"``)
         - "cuda_native": flashregpy's CUDA kernel (needs flashregpy and a GPU)
         - "auto": cuda_native > cupy > omp > numpy, the first available
     rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"

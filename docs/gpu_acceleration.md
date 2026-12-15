@@ -37,16 +37,14 @@ result = secact_activity_inference(expression, backend='cupy')
 ## CUDA Version Notes
 
 ```bash
-# CUDA 11.x
+# CUDA 12.x (and newer drivers): installs cupy-cuda12x
 pip install "secactpy[gpu]"
 
-# CUDA 12.x (do NOT use [gpu] extra)
-pip install secactpy
-pip install cupy-cuda12x
+# CUDA 11.x: installs cupy-cuda11x (cupy backend only)
+pip install "secactpy[gpu-cuda11]"
 ```
 
-> **Important (CUDA 12.x users)**: Do **not** use the `[gpu]` extra on CUDA 12.x systems — it installs `cupy-cuda11x`, which conflicts with `cupy-cuda12x`. If you already installed with `[gpu]`, remove the conflicting package first:
-> ```bash
-> pip uninstall cupy-cuda11x
-> pip install cupy-cuda12x
-> ```
+> **Changed in 0.4.0**: `[gpu]` now installs `cupy-cuda12x` (it was `cupy-cuda11x`). flashregpy's
+> `cuda_native` kernel links CUDA 12 libraries, so CUDA 12 CuPy is the one that works with every
+> GPU backend. Install only one CuPy wheel: if upgrading an environment that has `cupy-cuda11x`,
+> run `pip uninstall cupy-cuda11x` first.

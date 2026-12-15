@@ -42,7 +42,7 @@ classifiers = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "numpy>=1.20.0,<2.0.0",
+    "numpy>=1.20.0",
     "pandas>=1.3.0",
     "scipy>=1.7.0",
     "h5py>=3.0.0",
@@ -51,20 +51,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Optional accelerator: the sibling flashregpy engine provides fast CPU
-# (C+OpenMP) and GPU (CUDA) regression backends. Without it, SecActpy runs
-# on its own NumPy base. `pip install secactpy[fast]`.
-fast = [
-    "flashregpy>=0.1.0",
-]
+# Optional accelerator flashregpy (backend="omp" / "cuda_native") is NOT an extra:
+# it is not published on PyPI, and an unpublished name in an extra is both an
+# install failure and a dependency-confusion risk. Install it from its tag:
+#   pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"
+# GPU: CuPy for CUDA 12 (flashregpy's cuda_native kernel links CUDA 12 libraries).
 gpu = [
+    "cupy-cuda12x>=12.0",
+]
+# Legacy CUDA 11.x systems (cupy backend only; flashregpy's cuda_native needs CUDA 12).
+gpu-cuda11 = [
     "cupy-cuda11x>=10.0.0",
 ]
+# Everything the full test suite needs (the visualization tests need plotly).
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
     "ruff>=0.1.0",
+    "plotly>=5.14.0",
 ]
 docs = [
     "mkdocs>=1.5.0",

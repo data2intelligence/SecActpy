@@ -10,7 +10,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from secactpy import ccc_circle
+pytest.importorskip("plotly", reason="visualization needs plotly (pip install 'secactpy[viz]')")
+
+from secactpy.visualization import ccc_circle  # noqa: E402
 
 CT = ["T/NK cell", "B cell", "Myeloid cell"]
 

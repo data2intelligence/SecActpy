@@ -38,12 +38,15 @@ SecActpy ships its own high-performance ridge-regression + permutation-testing c
 # CPU Only
 pip install secactpy
 
-# With GPU Support (CUDA 11.x)
+# With GPU Support (CUDA 12.x; installs cupy-cuda12x)
 pip install "secactpy[gpu]"
 
-# With GPU Support (CUDA 12.x)
-pip install secactpy
-pip install cupy-cuda12x
+# With GPU Support (CUDA 11.x; cupy backend only)
+pip install "secactpy[gpu-cuda11]"
+
+# Optional compiled backends (backend="omp" / "cuda_native"): flashregpy is not on
+# PyPI; install it from its release tag (repository access needed until it is public)
+pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"
 ```
 
 ### From GitHub
@@ -52,12 +55,8 @@ pip install cupy-cuda12x
 # CPU Only
 pip install git+https://github.com/data2intelligence/SecActpy.git
 
-# With GPU Support (CUDA 11.x)
-pip install "secactpy[gpu] @ git+https://github.com/data2intelligence/SecActpy.git"
-
 # With GPU Support (CUDA 12.x)
-pip install git+https://github.com/data2intelligence/SecActpy.git
-pip install cupy-cuda12x
+pip install "secactpy[gpu] @ git+https://github.com/data2intelligence/SecActpy.git"
 ```
 
 ### Development Installation

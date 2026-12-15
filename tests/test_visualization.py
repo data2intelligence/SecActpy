@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("plotly", reason="visualization needs plotly (pip install 'secactpy[viz]')")
+
 from secactpy.visualization import (
     activity_correlation,
     activity_distribution,

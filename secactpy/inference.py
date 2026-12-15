@@ -471,7 +471,7 @@ def secact_activity(
     backend : {"auto", "numpy", "cupy", "omp", "cuda_native"}, default="auto"
         Computation backend, as in :func:`secactpy.ridge.ridge`: SecActpy's own
         "numpy" / "cupy", or "omp" / "cuda_native" from the optional flashregpy
-        package (``pip install 'secactpy[fast]'``).
+        package (``pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"``).
     min_genes : int, default=10
         Minimum number of overlapping genes required.
     rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
@@ -1005,7 +1005,7 @@ def secact_activity_inference(
     backend : {"auto", "numpy", "cupy", "omp", "cuda_native"}, default="auto"
         Computation backend, as in :func:`secactpy.ridge.ridge`: SecActpy's own
         "numpy" / "cupy", or "omp" / "cuda_native" from the optional flashregpy
-        package (``pip install 'secactpy[fast]'``).
+        package (``pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"``).
     rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
