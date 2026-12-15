@@ -96,14 +96,18 @@ secactpy = "secactpy.cli:main"
 secactpy-app = "secactpy.app:run_app"
 
 [tool.setuptools]
-packages = ["secactpy", "secactpy.data"]
-include-package-data = true
+include-package-data = false
 
+# Discover every subpackage (secactpy.app, .app.callbacks, .app.layouts, .data, ...):
+# a hand-written list silently dropped secactpy.app from the 0.3.x wheels.
+[tool.setuptools.packages.find]
+include = ["secactpy*"]
+
+# Bundled signatures. LinCytoSig.tsv.gz is deliberately not listed: with it the wheel
+# would exceed PyPI's 100 MB file limit. load_signature("lincytosig") downloads it on
+# first use from a pinned commit and verifies its SHA-256 (secactpy/signature.py).
 [tool.setuptools.package-data]
-"secactpy.data" = ["*.tsv.gz", "*.csv.gz", "*.parquet"]
-
-[tool.setuptools.exclude-package-data]
-"secactpy.data" = ["LinCytoSig.tsv.gz"]
+"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz"]
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["man/secactpy.1"]

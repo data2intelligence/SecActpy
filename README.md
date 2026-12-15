@@ -17,7 +17,7 @@ SecActpy ships its own high-performance ridge-regression + permutation-testing c
 - **GPU Acceleration**: Optional CuPy backend for large-scale analysis
 - **Million-Sample Scale**: Batch processing with streaming output for massive datasets
 - **Streaming H5AD**: Two-pass chunk reading for >5M-cell datasets without loading the full matrix (~3 GB peak vs ~200 GB)
-- **Built-in Signatures**: Includes SecAct and CytoSig signature matrices
+- **Built-in Signatures**: Includes SecAct and CytoSig signature matrices; LinCytoSig is downloaded once on first use (hash-verified)
 - **Multi-Platform Support**: Bulk RNA-seq, scRNA-seq, and Spatial Transcriptomics (Visium, CosMx)
 - **Smart Caching**: Optional permutation table caching for faster repeated analyses
 - **Sparse-Aware**: Automatic memory-efficient processing for sparse single-cell data
