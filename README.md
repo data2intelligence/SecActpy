@@ -373,6 +373,12 @@ MIT License - see [LICENSE](LICENSE) for details.
 
 See [CHANGELOG.md](CHANGELOG.md) for full version history.
 
+### v0.4.0
+- **Default `rng_method` is now `"mt19937"`** (SecAct R's default; was `"srand"`): se/zscore/p-values change, beta does not. Pass `rng_method="srand"` to reproduce 0.2.x–0.3.x results
+- NaN/inf inputs raise `ValueError` instead of being zeroed silently
+- Wheels ship every subpackage (`secactpy-app` works); LinCytoSig downloads once on first use (SHA-256-verified)
+- Extras: `[fast]` removed (install flashregpy from its git tag), `[gpu]` → `cupy-cuda12x`, `[gpu-cuda11]` added, `[dev]` runs the full suite; numpy 2 allowed
+
 ### v0.2.5
 - **Streaming H5AD**: `streaming=True` for two-pass chunk reading of >5M-cell datasets (~3 GB peak)
 - `H5ADChunkReader` for memory-efficient H5AD reading via h5py
