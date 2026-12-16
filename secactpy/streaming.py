@@ -77,6 +77,32 @@ def _decode_h5_strings(arr: np.ndarray) -> list:
     return [str(v) for v in arr]
 
 
+def _h5_column_values(node) -> np.ndarray:
+    """Raw values of one H5AD obs/var column, whatever its on-disk encoding.
+
+    A plain dataset is read as is. anndata encodes some columns as groups: a categorical
+    (``categories`` + ``codes``) and, since anndata 0.11, a nullable array such as the
+    ``nullable-string-array`` it writes for the obs/var index (``values`` + ``mask``).
+    Categorical codes are mapped back to their categories; masked (missing) entries become
+    empty strings.
+    """
+    if not isinstance(node, h5py.Group):
+        return node[:]
+    if "categories" in node and "codes" in node:
+        cats = np.asarray(_decode_h5_strings(node["categories"][:]), dtype=object)
+        codes = node["codes"][:]
+        out = np.where(codes >= 0, cats[np.clip(codes, 0, None)], "")
+        return out.astype(object)
+    if "values" in node:
+        values = node["values"][:]
+        if "mask" in node:
+            values = np.asarray(_decode_h5_strings(values), dtype=object)
+            values[node["mask"][:].astype(bool)] = ""
+        return values
+    enc = node.attrs.get("encoding-type", "")
+    raise ValueError(f"Unsupported H5AD column encoding {enc!r} at {node.name}")
+
+
 # =============================================================================
 # H5AD Chunk Reader
 # =============================================================================
@@ -215,14 +241,14 @@ class H5ADChunkReader:
         Returns the raw numpy array (bytes), or None if not found.
         """
         if "_index" in group:
-            return group["_index"][:]
+            return _h5_column_values(group["_index"])
         if "index" in group:
-            return group["index"][:]
+            return _h5_column_values(group["index"])
         idx_col = group.attrs.get("_index", None)
         if idx_col is not None:
             idx_col = idx_col.decode() if isinstance(idx_col, bytes) else str(idx_col)
             if idx_col in group:
-                return group[idx_col][:]
+                return _h5_column_values(group[idx_col])
         return None
 
     def read_var_names(self) -> list:
@@ -233,7 +259,7 @@ class H5ADChunkReader:
             # Fallback: try gene_name or other columns
             for col in ("gene_name", "feature_name", "gene_symbol", "symbol"):
                 if col in var_group:
-                    names = var_group[col][:]
+                    names = _h5_column_values(var_group[col])
                     break
             else:
                 raise ValueError("Cannot find gene names in H5AD var metadata")
@@ -251,15 +277,7 @@ class H5ADChunkReader:
         if col not in var_group:
             raise KeyError(f"Column '{col}' not found in var metadata")
 
-        node = var_group[col]
-        if isinstance(node, h5py.Group):
-            # Categorical column: reconstruct from categories + codes
-            cats = node["categories"][:]
-            codes = node["codes"][:]
-            cats_str = _decode_h5_strings(cats)
-            return [cats_str[c] if c >= 0 else "" for c in codes]
-        else:
-            return _decode_h5_strings(node[:])
+        return _decode_h5_strings(_h5_column_values(var_group[col]))
 
     def read_obs_names(self) -> list:
         """Read cell/observation names (barcodes)."""

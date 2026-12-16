@@ -5,6 +5,17 @@ All notable changes to SecActPy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-16
+
+### Fixed
+- Streaming H5AD readers handle anndata 0.13 files, whose string index and
+  columns are stored as a nullable-string group (`values` + `mask`) rather than
+  a plain dataset (`Accessing a group is done with bytes or str, not slice`).
+- Tests copy arrays before writing NaN into them; pandas 3 copy-on-write makes
+  `.to_numpy()` read-only. Library behaviour is unchanged.
+- Result: the suite passes on Python 3.12 with pandas 3 / anndata 0.13 as well
+  as on the older stack.
+
 ## [0.4.0] - 2026-12-15
 
 ### Migration note: default numbers change
