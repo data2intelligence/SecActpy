@@ -84,7 +84,8 @@ def test_non_finite_input_refused(bad, where):
 @pytest.mark.parametrize("bad", [np.nan, np.inf])
 @pytest.mark.parametrize("arg", ["X", "Y"])
 def test_ridge_refuses_non_finite(bad, arg):
-    X, Y = _signature().to_numpy(), _noise(3, seed=1).to_numpy()
+    # copies: under pandas 3 copy-on-write, .to_numpy() is a read-only view
+    X, Y = _signature().to_numpy().copy(), _noise(3, seed=1).to_numpy().copy()
     (X if arg == "X" else Y)[7, 1] = bad
     with pytest.raises(ValueError, match="non-finite"):
         ridge(X, Y, n_rand=10)
