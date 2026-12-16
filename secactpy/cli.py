@@ -1039,10 +1039,12 @@ For more information, visit: https://github.com/data2intelligence/SecActpy
         """
     )
 
+    from secactpy import __version__
+
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 0.2.0"
+        version=f"%(prog)s {__version__}"
     )
 
     subparsers = parser.add_subparsers(

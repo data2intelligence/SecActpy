@@ -1,0 +1,5 @@
+SecAct 1.1.0 (github.com/data2intelligence/SecAct@8d9ce8355b3c7c05fff28f4dc3d393747a9f93cc)
+R version 4.5.3 (2026-03-11)
+call: SecAct.activity.inference(expression, sigMatrix = signature.tsv.gz, lambda = 500000, nrand = {100, 0}, backend = "cpu-pure", rng_method = "mt19937"); other arguments default (is.differential = FALSE, is.group.sig = TRUE, is.group.cor = 0.9)
+fixture: 1500 genes x 46 signatures (31 after grouping), 6 samples; planted: AGRP, AMBP
+nrand = 0 se finite: FALSE

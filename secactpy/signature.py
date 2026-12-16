@@ -8,6 +8,10 @@ Available Signatures:
 ---------------------
 - SecAct: Secreted protein activity signature (default)
 - CytoSig: Cytokine signaling signature
+- LinCytoSig: Cell-type-specific cytokine signatures. Kept out of the wheel (PyPI's
+  100 MB file limit); an installed package downloads it once on first use from a
+  pinned commit, verifies its SHA-256 and caches it (``$SECACTPY_DATA_DIR``, else
+  ``~/.cache/secactpy/signatures``). A source checkout reads secactpy/data/ directly.
 
 Usage:
 ------
@@ -25,6 +29,11 @@ Usage:
     >>> cytosig_sig = load_cytosig()
 """
 
+import contextlib
+import hashlib
+import os
+import urllib.request
+
 import pandas as pd
 import numpy as np
 from pathlib import Path
@@ -41,6 +50,8 @@ except ImportError:
         IMPORTLIB_AVAILABLE = True
     except ImportError:
         IMPORTLIB_AVAILABLE = False
+
+_nullcontext = contextlib.nullcontext
 
 __all__ = [
     'load_signature',
@@ -72,6 +83,12 @@ AVAILABLE_SIGNATURES = {
         'filename': 'LinCytoSig.tsv.gz',
         'description': 'Cell-type-specific cytokine signatures (median-aggregated from CytoSig DE database)',
         'reference': 'CytoSig database, cell-type stratified',
+        # Not in the wheel: SecAct.tsv.gz + LinCytoSig.tsv.gz would push the wheel past
+        # PyPI's 100 MB file limit. A source checkout has it in secactpy/data/; an
+        # installed wheel downloads it once, from a pinned commit, and checks the hash.
+        'url': ('https://raw.githubusercontent.com/data2intelligence/SecActpy/'
+                '53eb5361432765d003941ce9e934b37e29b18c36/secactpy/data/LinCytoSig.tsv.gz'),
+        'sha256': 'c048afb3231efed85ab09ec2b034af8672e016571334437c05f7476457a3e0e1',
     },
 }
 
@@ -103,6 +120,61 @@ def _get_data_path() -> Path:
         "Cannot locate secactpy data directory. "
         "Ensure the package is properly installed."
     )
+
+
+def _signature_cache_dir() -> Path:
+    """Directory for signatures downloaded on first use (not shipped in the wheel)."""
+    env = os.environ.get('SECACTPY_DATA_DIR')
+    if env:
+        return Path(env)
+    base = os.environ.get('XDG_CACHE_HOME', os.path.join(os.path.expanduser('~'), '.cache'))
+    return Path(base) / 'secactpy' / 'signatures'
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _fetch_signature(name: str, sig_info: dict) -> Path:
+    """Return a verified local copy of a signature that is not bundled in the wheel.
+
+    Looks in the cache directory (``$SECACTPY_DATA_DIR``, else
+    ``$XDG_CACHE_HOME/secactpy/signatures``); downloads from the pinned URL when absent.
+    The file is used only if its SHA-256 matches; a mismatch is an error, never a fallback.
+    """
+    filename, url, want = sig_info['filename'], sig_info['url'], sig_info['sha256']
+    cache_dir = _signature_cache_dir()
+    target = cache_dir / filename
+    if target.is_file():
+        got = _sha256(target)
+        if got == want:
+            return target
+        raise OSError(
+            f"Cached signature {target} has SHA-256 {got}, expected {want}. "
+            f"Delete it to download again.")
+    manual = (f"Download it manually from {url} into {cache_dir} "
+              f"(or set SECACTPY_DATA_DIR to a directory that contains {filename}).")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"{filename}.part-{os.getpid()}")
+    warnings.warn(f"Signature '{name}' is not bundled with this install; "
+                  f"downloading {filename} once to {cache_dir}.", stacklevel=3)
+    try:
+        urllib.request.urlretrieve(url, tmp)
+    except Exception as e:
+        tmp.unlink(missing_ok=True)
+        raise FileNotFoundError(
+            f"Signature '{name}' ({filename}) is not bundled with this install and "
+            f"could not be downloaded ({type(e).__name__}: {e}). {manual}") from e
+    got = _sha256(tmp)
+    if got != want:
+        tmp.unlink(missing_ok=True)
+        raise OSError(f"Downloaded {filename} has SHA-256 {got}, expected {want}. {manual}")
+    os.replace(tmp, target)
+    return target
 
 
 def _load_tsv_gz(filepath: Union[str, Path]) -> pd.DataFrame:
@@ -195,22 +267,19 @@ def load_signature(
 
     # Get file path
     data_path = _get_data_path()
+    file_ref = data_path / filename
 
-    # Handle both Path and Traversable (from importlib.resources)
-    if IMPORTLIB_AVAILABLE and not isinstance(data_path, Path):
-        # Using importlib.resources
-        file_ref = data_path / filename
-        with as_file(file_ref) as filepath:
+    if file_ref.is_file():
+        # Path or importlib.resources Traversable
+        with as_file(file_ref) if IMPORTLIB_AVAILABLE else _nullcontext(file_ref) as filepath:
             df = _load_tsv_gz(filepath)
+    elif sig_info.get('url'):
+        df = _load_tsv_gz(_fetch_signature(name_lower, sig_info))
     else:
-        # Using direct path
-        filepath = data_path / filename
-        if not filepath.exists():
-            raise FileNotFoundError(
-                f"Signature file not found: {filepath}. "
-                f"Ensure {filename} is in secactpy/data/"
-            )
-        df = _load_tsv_gz(filepath)
+        raise FileNotFoundError(
+            f"Signature file not found: {file_ref}. "
+            f"Ensure {filename} is in secactpy/data/"
+        )
 
     # Subset features if requested
     if features is not None:

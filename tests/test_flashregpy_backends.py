@@ -41,7 +41,7 @@ def test_flashreg_is_not_a_backend_name():
 def test_missing_flashregpy_names_the_install(monkeypatch, backend):
     monkeypatch.setattr(R, "FLASHREGPY_AVAILABLE", False)
     monkeypatch.setattr(R, "_flashregpy", None)
-    with pytest.raises(ImportError, match=r"secactpy\[fast\]"):
+    with pytest.raises(ImportError, match=r"FlashRegPy\.git@v0\.3\.1"):
         resolve_backend(backend)
 
 

@@ -1431,7 +1431,7 @@ def ridge_batch(
     seed: int = DEFAULT_SEED,
     batch_size: int = 5000,
     backend: Literal["auto", "numpy", "cupy"] = "auto",
-    rng_method: str = "srand",
+    rng_method: str = "mt19937",
     use_cache: bool = False,
     output_path: Optional[str] = None,
     output_compression: Optional[str] = "gzip",
@@ -1497,12 +1497,14 @@ def ridge_batch(
         Number of samples per batch.
     backend : {"auto", "numpy", "cupy"}, default="auto"
         Computation backend.
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 (cross-language canonical
-          name shared with the flashreg / flashregpy accelerators)
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False

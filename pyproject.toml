@@ -42,7 +42,7 @@ classifiers = [
 ]
 requires-python = ">=3.9"
 dependencies = [
-    "numpy>=1.20.0,<2.0.0",
+    "numpy>=1.20.0",
     "pandas>=1.3.0",
     "scipy>=1.7.0",
     "h5py>=3.0.0",
@@ -51,20 +51,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Optional accelerator: the sibling flashregpy engine provides fast CPU
-# (C+OpenMP) and GPU (CUDA) regression backends. Without it, SecActpy runs
-# on its own NumPy base. `pip install secactpy[fast]`.
-fast = [
-    "flashregpy>=0.1.0",
-]
+# Optional accelerator flashregpy (backend="omp" / "cuda_native") is NOT an extra:
+# it is not published on PyPI, and an unpublished name in an extra is both an
+# install failure and a dependency-confusion risk. Install it from its tag:
+#   pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"
+# GPU: CuPy for CUDA 12 (flashregpy's cuda_native kernel links CUDA 12 libraries).
 gpu = [
+    "cupy-cuda12x>=12.0",
+]
+# Legacy CUDA 11.x systems (cupy backend only; flashregpy's cuda_native needs CUDA 12).
+gpu-cuda11 = [
     "cupy-cuda11x>=10.0.0",
 ]
+# Everything the full test suite needs (the visualization tests need plotly).
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
     "ruff>=0.1.0",
+    "plotly>=5.14.0",
 ]
 docs = [
     "mkdocs>=1.5.0",
@@ -96,14 +101,18 @@ secactpy = "secactpy.cli:main"
 secactpy-app = "secactpy.app:run_app"
 
 [tool.setuptools]
-packages = ["secactpy", "secactpy.data"]
-include-package-data = true
+include-package-data = false
 
+# Discover every subpackage (secactpy.app, .app.callbacks, .app.layouts, .data, ...):
+# a hand-written list silently dropped secactpy.app from the 0.3.x wheels.
+[tool.setuptools.packages.find]
+include = ["secactpy*"]
+
+# Bundled signatures. LinCytoSig.tsv.gz is deliberately not listed: with it the wheel
+# would exceed PyPI's 100 MB file limit. load_signature("lincytosig") downloads it on
+# first use from a pinned commit and verifies its SHA-256 (secactpy/signature.py).
 [tool.setuptools.package-data]
-"secactpy.data" = ["*.tsv.gz", "*.csv.gz", "*.parquet"]
-
-[tool.setuptools.exclude-package-data]
-"secactpy.data" = ["LinCytoSig.tsv.gz"]
+"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz"]
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["man/secactpy.1"]
@@ -127,4 +136,8 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --tb=short"
+# Benchmark-sized tests (full SecAct panel, 1,000 permutations, thousands of cells) are
+# marked "slow" and skipped by default: they take about an hour on 8 cores. Run them with
+# `pytest -m slow` (the last -m wins).
+addopts = '-v --tb=short -m "not slow"'
+markers = ["slow: benchmark-sized test, skipped by default; run with pytest -m slow"]

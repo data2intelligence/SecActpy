@@ -560,7 +560,7 @@ def ridge_batch_streaming(
     chunk_size: int = 50_000,
     batch_size: int = 5000,
     backend: str = "auto",
-    rng_method: Optional[str] = "srand",
+    rng_method: Optional[str] = "mt19937",
     use_cache: bool = False,
     output_path: Optional[str] = None,
     output_compression: Optional[str] = "gzip",
@@ -621,7 +621,7 @@ def ridge_batch_streaming(
         "auto", "numpy", or "cupy".
     rng_method : str or None
         The RNG that generates the permutation table ("srand", "gsl"/
-        "mt19937", "numpy", or None). Default "srand".
+        "mt19937", "numpy", or None). Default "mt19937" (SecAct R's default).
     use_cache : bool
         Cache permutation tables.
     output_path : str or None
@@ -1028,7 +1028,7 @@ def run_streaming_scrnaseq(
     seed: int = DEFAULT_SEED,
     sig_filter: bool = False,
     backend: str = "auto",
-    rng_method: Optional[str] = "srand",
+    rng_method: Optional[str] = "mt19937",
     use_cache: bool = False,
     batch_size: int = 5000,
     output_path: Optional[str] = None,
@@ -1129,7 +1129,7 @@ def run_streaming_st(
     seed: int = DEFAULT_SEED,
     sig_filter: bool = False,
     backend: str = "auto",
-    rng_method: Optional[str] = "srand",
+    rng_method: Optional[str] = "mt19937",
     use_cache: bool = False,
     batch_size: int = 5000,
     output_path: Optional[str] = None,

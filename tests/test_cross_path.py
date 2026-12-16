@@ -39,6 +39,11 @@ LAMBDA = 5e5
 NRAND = 1000
 SEED = 0
 TOLERANCE = 1e-8
+# The committed reference (dataset/output/ridge/bulk) was produced by SecAct R through its
+# RidgeFast accelerator with C rand() (scripts/regenerate_r_reference.sh), i.e. the srand
+# generator -- not SecAct R's default. Since 0.4.0 secactpy defaults to mt19937 (R's
+# default; see tests/test_secact_r_parity.py), so these platform-specific checks pin srand.
+RNG = "srand"
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +126,7 @@ def test_dense_ridge_vs_r(bulk_data):
     X = X_scaled.values
     Y = Y_scaled.values
     result = ridge(X, Y, lambda_=LAMBDA, n_rand=NRAND, seed=SEED,
-                   backend='numpy', use_cache=True)
+                   backend='numpy', use_cache=True, rng_method=RNG)
     _assert_matches_r(result, r_ref,
                       X_scaled.columns.tolist(),
                       Y_scaled.columns.tolist(),
@@ -138,7 +143,7 @@ def test_dense_batch_vs_r(bulk_data):
     X = X_scaled.values
     Y = Y_scaled.values
     result = ridge_batch(X, Y, lambda_=LAMBDA, n_rand=NRAND, seed=SEED,
-                         batch_size=100, backend='numpy', use_cache=True)
+                         batch_size=100, backend='numpy', use_cache=True, rng_method=RNG)
     _assert_matches_r(result, r_ref,
                       X_scaled.columns.tolist(),
                       Y_scaled.columns.tolist(),
@@ -164,7 +169,7 @@ def test_sparse_ridge_col_norm_vs_r(bulk_data):
 
     result = ridge(X, Y_sparse, lambda_=LAMBDA, n_rand=NRAND, seed=SEED,
                    backend='numpy', sparse_mode=True,
-                   col_center=True, col_scale=True, use_cache=True)
+                   col_center=True, col_scale=True, use_cache=True, rng_method=RNG)
 
     _assert_matches_r(result, r_ref,
                       X_scaled.columns.tolist(),
@@ -186,7 +191,7 @@ def test_sparse_batch_col_norm_vs_r(bulk_data):
 
     result = ridge_batch(X, Y_sparse, lambda_=LAMBDA, n_rand=NRAND, seed=SEED,
                          batch_size=100, backend='numpy',
-                         col_center=True, col_scale=True, use_cache=True)
+                         col_center=True, col_scale=True, use_cache=True, rng_method=RNG)
 
     _assert_matches_r(result, r_ref,
                       X_scaled.columns.tolist(),
@@ -208,7 +213,7 @@ def test_sparse_batch_sparse_mode_col_norm_vs_r(bulk_data):
 
     result = ridge_batch(X, Y_sparse, lambda_=LAMBDA, n_rand=NRAND, seed=SEED,
                          batch_size=100, backend='numpy', sparse_mode=True,
-                         col_center=True, col_scale=True, use_cache=True)
+                         col_center=True, col_scale=True, use_cache=True, rng_method=RNG)
 
     _assert_matches_r(result, r_ref,
                       X_scaled.columns.tolist(),
@@ -231,7 +236,7 @@ def test_all_paths_identical_beta(bulk_data):
     Y_sparse = sps.csc_matrix(Y_raw.values)
 
     kw = dict(lambda_=LAMBDA, n_rand=NRAND, seed=SEED, backend='numpy',
-              use_cache=True)
+              use_cache=True, rng_method=RNG)
 
     r_dense = ridge(X, Y_dense, **kw)
     r_batch_dense = ridge_batch(X, Y_dense, batch_size=100, **kw)

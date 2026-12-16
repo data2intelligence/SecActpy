@@ -176,6 +176,7 @@ dataset/output/
 # Large data files
 *.gz
 !secactpy/data/*.gz
+!tests/data/secact_r_parity/*.gz
 *.tar
 *.zip
 

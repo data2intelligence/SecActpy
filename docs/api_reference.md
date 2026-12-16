@@ -28,7 +28,7 @@
 | `lambda_` | `5e5` | Ridge regularization parameter |
 | `n_rand` | `1000` | Number of permutations |
 | `seed` | `0` | Random seed for reproducibility |
-| `rng_method` | `None` | RNG backend: `'srand'` (match R, default), `'gsl'` (cross-platform), `'numpy'` (fast). `None` defaults to srand. |
+| `rng_method` | `'mt19937'` | RNG backend: `'mt19937'`/`'gsl'` (default; SecAct R's default generator, cross-platform), `'srand'` (C `rand()`; SecActpy ≤ 0.3.x default), `'numpy'` or `None` (fast, not reproducible with R). |
 | `is_group_sig` | `True` | Group similar signatures by correlation before regression |
 | `backend` | `'auto'` | 'auto', 'numpy', or 'cupy' |
 | `use_cache` | `False` | Cache permutation tables to disk |

@@ -105,7 +105,9 @@ except Exception as e:
 # Optional accelerator: flashregpy. SecActpy's own backends are numpy and cupy.
 # The compiled backends -- "omp" (C+OpenMP, CPU) and "cuda_native" (CUDA, GPU) --
 # come from the flashregpy package and are available only when it is installed
-# (`pip install secactpy[fast]`). SecAct R does the same with FlashReg::ridge.
+# (it is not on PyPI; install from its tag:
+#   pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1").
+# SecAct R does the same with FlashReg::ridge.
 try:
     import flashregpy as _flashregpy
     FLASHREGPY_AVAILABLE = True
@@ -126,7 +128,7 @@ def _flashregpy_backend_error(backend: str) -> "str | None":
         return (f"backend={backend!r} is provided by the optional flashregpy package, "
                 f"which is not importable"
                 + (f" ({FLASHREGPY_INIT_ERROR})" if FLASHREGPY_INIT_ERROR else "")
-                + ". Install it with: pip install 'secactpy[fast]'. SecActpy's own "
+                + ". Install it with: pip install \"flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1\" (flashregpy is not on PyPI). SecActpy's own "
                 "backends are 'numpy' and 'cupy'.")
     try:
         _flashregpy.resolve_backend(backend)
@@ -185,7 +187,7 @@ def resolve_backend(backend: str) -> str:
         if CUPY_INIT_ERROR:
             error_msg += f" GPU initialization failed: {CUPY_INIT_ERROR}"
         else:
-            error_msg += " Install CuPy with: pip install cupy-cuda11x (or cupy-cuda12x)"
+            error_msg += " Install CuPy with: pip install 'secactpy[gpu]' (cupy-cuda12x; cupy-cuda11x for CUDA 11)"
         raise ImportError(error_msg)
     if backend in _FLASHREGPY_BACKENDS:
         err = _flashregpy_backend_error(backend)
@@ -213,6 +215,15 @@ def _ridge_flashregpy(X, Y, lambda_, n_rand, seed, rng_method, use_cache, verbos
         sparse_mode=sparse_mode, col_center=col_center, col_scale=col_scale,
         verbose=verbose)
     return {k: np.asarray(out[k]) for k in ("beta", "se", "zscore", "pvalue")}
+
+
+def _check_finite(a, name):
+    """Refuse NaN/inf: they would propagate (or be zeroed downstream) without a trace."""
+    if not np.isfinite(a).all():
+        n_bad = int(np.size(a) - np.count_nonzero(np.isfinite(a)))
+        raise ValueError(
+            f"{name} contains {n_bad} non-finite value(s) (NaN or inf). Remove or impute "
+            f"them explicitly before calling ridge().")
 
 
 def _free_gpu_memory():
@@ -246,7 +257,7 @@ def ridge(
     n_rand: int = DEFAULT_NRAND,
     seed: int = DEFAULT_SEED,
     backend: Literal["auto", "numpy", "cupy", "omp", "cuda_native"] = "auto",
-    rng_method: Literal["srand", "gsl", "mt19937", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
     use_cache: bool = False,
     sparse_mode: bool = False,
     col_center: bool = True,
@@ -301,17 +312,17 @@ def ridge(
         - "numpy": SecActpy's CPU implementation (always available)
         - "cupy": SecActpy's GPU implementation (needs CuPy and a GPU)
         - "omp": flashregpy's C+OpenMP CPU kernel (needs the optional
-          flashregpy package: ``pip install 'secactpy[fast]'``)
+          flashregpy package: ``pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"``)
         - "cuda_native": flashregpy's CUDA kernel (needs flashregpy and a GPU)
         - "auto": cuda_native > cupy > omp > numpy, the first available
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
         The RNG that generates the permutation table.
 
-        - ``"srand"``: C stdlib srand/rand (matches R SecAct behavior)
-        - ``"gsl"`` / ``"mt19937"``: GSL MT19937 generator. ``"mt19937"`` is
-          the cross-language canonical name used by the flashreg /
-          flashregpy accelerators, accepted here so a configuration can be
-          shared verbatim across the packages.
+        - ``"mt19937"`` / ``"gsl"`` (default): GSL MT19937, the generator of
+          SecAct R's default (``rng_method="mt19937"``, its pure-R path) and of
+          the flashreg / flashregpy accelerators; portable across platforms
+        - ``"srand"``: C stdlib srand/rand. Matches SecAct R only when R runs
+          ``rng_method="srand"`` through RidgeFast/RidgeCuda, on the same platform
         - ``"numpy"``: Fast NumPy RNG (~70x faster permutations)
         - ``None``: same as ``"numpy"`` (fast NumPy RNG, non-reproducible)
     use_cache : bool, default=False
@@ -371,10 +382,13 @@ def ridge(
 
     Notes
     -----
-    Results are identical to R SecAct when using:
+    Results are identical to SecAct R's defaults when using:
     - Same seed (default: 0)
     - Same lambda value
     - Same number of permutations
+    - rng_method="mt19937" (the default here and in SecAct R)
+
+    X and Y must be finite; NaN/inf raise ValueError.
 
     The algorithm uses Cholesky decomposition for numerical stability,
     matching R SecAct's GSL-based implementation.
@@ -406,6 +420,8 @@ def ridge(
         raise ValueError(f"lambda_ must be >= 0, got {lambda_}")
     if n_rand < 0:
         raise ValueError(f"n_rand must be >= 0, got {n_rand}")
+    _check_finite(X, "X")
+    _check_finite(Y.data if is_sparse_Y else Y, "Y")
 
     n_genes, n_features = X.shape
     n_samples = Y.shape[1]
@@ -1271,7 +1287,7 @@ def ridge_with_precomputed_T(
     Y: np.ndarray,
     n_rand: int = DEFAULT_NRAND,
     seed: int = DEFAULT_SEED,
-    rng_method: Literal["srand", "gsl", "mt19937", "numpy", None] = "srand",
+    rng_method: Literal["mt19937", "gsl", "srand", "numpy", None] = "mt19937",
 ) -> dict[str, np.ndarray]:
     """
     Ridge regression using precomputed projection matrix.
@@ -1291,11 +1307,12 @@ def ridge_with_precomputed_T(
         Number of permutations.
     seed : int, default=0
         Random seed.
-    rng_method : {"srand", "gsl", "mt19937", "numpy", None}, default="srand"
-        RNG backend. "srand" matches R SecAct; "gsl"/"mt19937" is the GSL
-        MT19937 generator shared with the flashreg accelerators
-        (cross-platform reproducible); "numpy" (or None) is fast and
-        non-reproducible.
+    rng_method : {"mt19937", "gsl", "srand", "numpy", None}, default="mt19937"
+        RNG backend. "mt19937"/"gsl" (default) is the GSL MT19937 generator of
+        SecAct R's default and the flashreg accelerators (cross-platform
+        reproducible); "srand" (C stdlib rand) matches SecAct R only via its
+        RidgeFast/RidgeCuda srand path on the same platform; "numpy" (or None)
+        is fast and non-reproducible.
 
     Returns
     -------

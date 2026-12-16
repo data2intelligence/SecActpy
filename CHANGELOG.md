@@ -5,7 +5,59 @@ All notable changes to SecActPy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-15
+
+### Migration note: default numbers change
+- **`rng_method` now defaults to `"mt19937"` (was `"srand"`) in every entry point**
+  (`ridge`, `ridge_batch`, the streaming paths and all `secact_activity_inference*`
+  functions). `"mt19937"` (alias `"gsl"`) is SecAct R's default generator and the only one
+  its pure-R path supports, so with defaults SecActpy now reproduces SecAct R's defaults:
+  beta/se/zscore to ~1e-14 and identical permutation p-values (new
+  `tests/test_secact_r_parity.py`, goldens from SecAct R 1.1.0 `backend = "cpu-pure"`).
+  The old default (C `rand()`) matched SecAct R only through RidgeFast/RidgeCuda with
+  `rng_method = "srand"` on the same platform; against SecAct R's default it moved
+  z-scores by up to ~8 on real data. **beta is unchanged; se, zscore and permutation
+  p-values change.** To reproduce a SecActpy 0.2.x-0.3.x result, pass
+  `rng_method="srand"`. Cached permutation tables are keyed by generator, so old srand
+  caches are not reused for the new default (and not deleted).
+- **NaN/inf inputs are refused.** `ridge()` and `secact_activity_inference()` raise
+  `ValueError` on non-finite values in the expression or signature (on the overlapping
+  genes). Before, they were zeroed silently, giving finite but meaningless activities for
+  the affected samples. Constant columns are still handled as before.
+
+### Fixed (packaging)
+- **Non-editable installs are complete.** The 0.3.x wheels listed packages by hand and
+  omitted `secactpy.app`, so `secactpy-app` failed with `No module named secactpy.app`;
+  packages are now discovered (`[tool.setuptools.packages.find]`).
+- **`load_signature("lincytosig")` works from a wheel.** LinCytoSig stays out of the wheel
+  (with it the wheel would exceed PyPI's 100 MB limit); it is downloaded once on first use
+  from a pinned commit, SHA-256-verified and cached in `$SECACTPY_DATA_DIR` (default
+  `~/.cache/secactpy/signatures`). A hash mismatch is an error. Before, it raised
+  `FileNotFoundError`.
+- `secactpy --version` reported 0.2.0; it now reports the package version.
+
+### Changed (extras)
+- **Removed the `[fast]` extra.** It required `flashregpy>=0.1.0`, a name not published on
+  PyPI (the install failed, and an unclaimed name in an extra is a dependency-confusion
+  risk). flashregpy stays an optional runtime import; install it from its tag:
+  `pip install "flashregpy @ git+https://github.com/data2intelligence/FlashRegPy.git@v0.3.1"`.
+- **`[gpu]` installs `cupy-cuda12x`** (was `cupy-cuda11x`): flashregpy's `cuda_native`
+  kernel links CUDA 12 libraries. New `[gpu-cuda11]` keeps `cupy-cuda11x` for CUDA 11
+  systems (cupy backend only).
+- **`[dev]` runs the full test suite** (adds plotly); the visualization tests skip
+  cleanly when plotly is absent.
+- **numpy 2 is allowed** (`numpy>=1.20`; the `<2` cap is gone). The suite passes on
+  numpy 1.26 and 2.x.
+
+### Added
+- Known-answer tests (`tests/test_known_answer.py`): null calibration (false-positive
+  rate near 0.05 for permutation and t-test), planted-effect recovery, refusal of
+  NaN/inf/non-overlapping/misaligned input.
+- SecAct R parity goldens (`tests/data/secact_r_parity/`, generator
+  `scripts/generate_secact_r_goldens.R`): pytest checks parity with no R installed.
+- `scripts/install_smoke.sh` and an `install-smoke` CI job: build the wheel, install it in a
+  fresh venv, run the entry points, load every signature and a tiny inference. The CI
+  `test` job now runs pytest.
 
 ### Changed
 - **`secact_activity_inference` (bulk) defaults to `backend="auto"`** (was `"numpy"`), like every
