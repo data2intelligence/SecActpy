@@ -14,6 +14,7 @@ Usage:
 """
 
 import numpy as np
+import pytest
 import pandas as pd
 from scipy import sparse as sps
 import time
@@ -31,6 +32,9 @@ from secactpy import (
     clear_perm_cache,
     CUPY_AVAILABLE,
 )
+
+# Benchmark-sized (full SecAct panel, N_RAND = 1000): skipped by default, run with -m slow.
+pytestmark = pytest.mark.slow
 
 # Test parameters
 TOLERANCE = 1e-10

@@ -136,4 +136,8 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --tb=short"
+# Benchmark-sized tests (full SecAct panel, 1,000 permutations, thousands of cells) are
+# marked "slow" and skipped by default: they take about an hour on 8 cores. Run them with
+# `pytest -m slow` (the last -m wins).
+addopts = '-v --tb=short -m "not slow"'
+markers = ["slow: benchmark-sized test, skipped by default; run with pytest -m slow"]
