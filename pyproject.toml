@@ -65,7 +65,7 @@ gpu-cuda11 = [
 ]
 # Everything the full test suite needs (the visualization tests need plotly).
 dev = [
-    "pytest>=7.0.0",
+    "pytest>=7.2.0",
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
     "ruff>=0.1.0",
@@ -142,4 +142,6 @@ python_files = ["test_*.py"]
 # marked "slow" and skipped by default: they take about an hour on 8 cores. Run them with
 # `pytest -m slow` (the last -m wins).
 addopts = '-v --tb=short -m "not slow"'
+# A test that returns a value instead of asserting would always pass.
+filterwarnings = ["error::pytest.PytestReturnNotNoneWarning"]
 markers = ["slow: benchmark-sized test, skipped by default; run with pytest -m slow"]
