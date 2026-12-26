@@ -57,13 +57,9 @@ def test_rm_duplicates_matches_r_including_order(fx):
 
 def test_signature_overlap_matches_r(fx):
     """The genes actually handed to the ridge, in the order they are handed."""
-    import pandas as pd
+    from secactpy import load_signature
     from secactpy.gene_symbols import transfer_symbol, rm_duplicates
-    data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "secactpy", "data", "SecAct.tsv.gz")
-    if not os.path.exists(data):
-        pytest.skip("SecAct signature matrix not present")
-    sg = set(map(str, pd.read_csv(data, sep="\t", index_col=0, usecols=[0]).index))
+    sg = set(map(str, load_signature("secact").index))
     names = np.asarray(transfer_symbol(fx["genes_in"]), dtype=object)
     kept = names[rm_duplicates(names, row_sums=fx["row_sums"])]
     got = np.array([g for g in kept if g in sg], dtype=object)
@@ -75,11 +71,8 @@ def test_signature_overlap_matches_r(fx):
 def test_uppercasing_would_lose_signature_genes():
     """Pins why the old behaviour was wrong, so it is not reintroduced as a tidy-up."""
     import pandas as pd
-    data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "secactpy", "data", "SecAct.tsv.gz")
-    if not os.path.exists(data):
-        pytest.skip("SecAct signature matrix not present")
-    g = pd.Index(map(str, pd.read_csv(data, sep="\t", index_col=0, usecols=[0]).index))
+    from secactpy import load_signature
+    g = pd.Index(map(str, load_signature("secact").index))
     not_upper = g[g != g.str.upper()]
     assert len(not_upper) > 0, (
         "no mixed-case signature genes remain; if SecAct normalised its matrix this "
