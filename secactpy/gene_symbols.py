@@ -67,6 +67,24 @@ def transfer_symbol(names: Sequence[str] | Iterable[str], table: str = _TABLE) -
     return np.array([amap.get(str(g), str(g)) for g in names], dtype=object)
 
 
+def map_to_panel(names, panel):
+    """Map aliases to current symbols, but keep every name that `panel` (the signature's gene
+    names) uses. Returns ``(mapped, displaced)``.
+
+    Some old names were shared by two genes and the table gives them to the other one
+    (``CIR1`` -> ``UBE2V1``), so a name the signature already has is not looked up.
+    `displaced` marks the renamed rows whose new name another row had from the start: that row
+    is the one to use, whatever the totals. SecAct R uses the larger of the two, which differs
+    only for such pairs.
+    """
+    panel = set(map(str, panel))
+    own = [str(g) for g in names]
+    mapped = [o if o in panel else s for o, s in zip(own, transfer_symbol(own))]
+    exact = panel.intersection(own)
+    displaced = np.array([o != g and g in exact for o, g in zip(own, mapped)], dtype=bool)
+    return np.array(mapped, dtype=object), displaced
+
+
 def rm_duplicates(names, mat=None, row_sums=None):
     """Indices to keep, mirroring SecAct R's `rm_duplicates` (ifun.R:35).
 
