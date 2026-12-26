@@ -34,7 +34,7 @@ from secactpy import (
 )
 
 # Benchmark-sized (full SecAct panel, N_RAND = 1000): skipped by default, run with -m slow.
-pytestmark = pytest.mark.slow
+slow = pytest.mark.slow
 
 # Test parameters
 TOLERANCE = 1e-10
@@ -93,12 +93,10 @@ def compare_results(result1: dict, result2: dict, name1: str, name2: str) -> boo
     all_pass = True
 
     for key in ['beta', 'se', 'zscore', 'pvalue']:
-        if key in result1 and key in result2:
-            diff = np.abs(result1[key] - result2[key]).max()
-            status = "✓" if diff < TOLERANCE else "✗"
-            print(f"    {status} {key}: max diff = {diff:.2e}")
-            if diff >= TOLERANCE:
-                all_pass = False
+        diff = np.abs(result1[key] - result2[key]).max()
+        ok = bool(diff < TOLERANCE)  # False for NaN
+        print(f"    {'✓' if ok else '✗'} {key}: max diff = {diff:.2e}")
+        all_pass = all_pass and ok
 
     return all_pass
 
@@ -169,7 +167,7 @@ def load_scrnaseq_data(input_file=None, cell_type_col="Annotation"):
     return adata
 
 
-def test_bulk(n_samples: int = 1000, use_gpu: bool = False, input_file: str = None):
+def compare_bulk(n_samples: int = 1000, use_gpu: bool = False, input_file: str = None):
     """Test batch vs non-batch for bulk RNA-seq."""
     print("=" * 70)
     print(f"BULK RNA-SEQ: Batch vs Non-Batch {'(GPU)' if use_gpu else '(CPU)'}")
@@ -236,7 +234,7 @@ def test_bulk(n_samples: int = 1000, use_gpu: bool = False, input_file: str = No
     return passed
 
 
-def test_scrnaseq(n_cells: int = 5000, use_gpu: bool = False):
+def compare_scrnaseq(n_cells: int = 5000, use_gpu: bool = False):
     """Test batch vs non-batch for scRNA-seq (simulated sparse data)."""
     print("\n" + "=" * 70)
     print(f"scRNA-SEQ (SIMULATED): Batch vs Non-Batch {'(GPU)' if use_gpu else '(CPU)'}")
@@ -304,7 +302,7 @@ def test_scrnaseq(n_cells: int = 5000, use_gpu: bool = False):
     return passed
 
 
-def test_scrnaseq_real(input_file: str = None, reference: str = None,
+def compare_scrnaseq_real(input_file: str = None, reference: str = None,
                        cell_type_col: str = "Annotation",
                        single_cell: bool = False, use_gpu: bool = False):
     """Test batch vs non-batch for real scRNA-seq data."""
@@ -404,6 +402,8 @@ def test_scrnaseq_real(input_file: str = None, reference: str = None,
                 passed = corr > 0.9999 or max_diff < 1e-8
                 print(f"  {'✓ PASSED' if passed else '✗ FAILED'}")
                 return passed
+            print("  ✗ FAILED: no common proteins/samples to compare")
+            return False
         else:
             print(f"  Reference not found at: {ref_h5ad}")
 
@@ -411,7 +411,7 @@ def test_scrnaseq_real(input_file: str = None, reference: str = None,
     return True
 
 
-def test_cosmx(n_cells: int = None, use_gpu: bool = False, input_file: str = None):
+def compare_cosmx(n_cells: int = None, use_gpu: bool = False, input_file: str = None):
     """Test batch vs non-batch for real CosMx data."""
     print("\n" + "=" * 70)
     print(f"COSMX REAL DATA: Batch vs Non-Batch {'(GPU)' if use_gpu else '(CPU)'}")
@@ -505,7 +505,7 @@ def test_cosmx(n_cells: int = None, use_gpu: bool = False, input_file: str = Non
     return passed
 
 
-def test_visium(input_file: str = None, reference: str = None, use_gpu: bool = False):
+def compare_visium(input_file: str = None, reference: str = None, use_gpu: bool = False):
     """Test batch vs non-batch for real Visium data."""
     from secactpy import secact_activity_inference_st, load_visium_10x
 
@@ -603,13 +603,68 @@ def test_visium(input_file: str = None, reference: str = None, use_gpu: bool = F
                 passed = corr > 0.9999 or max_diff < 1e-8
                 print(f"  {'✓ PASSED' if passed else '✗ FAILED'}")
             else:
-                print("  Warning: No common proteins/samples for comparison")
+                print("  ✗ FAILED: no common proteins/samples to compare")
+                passed = False
         else:
             print(f"  Reference not found at: {ref_h5ad}")
     else:
         print(f"\n  Inference completed (no reference for comparison)")
 
     return passed
+
+
+# pytest entry points. The comparisons above return True or False, which pytest would count as a
+# pass either way, so the result is asserted here.
+
+def _need(*paths):
+    for path in paths:
+        if not os.path.exists(path):
+            pytest.skip(f"needs {os.path.relpath(path, DATASET_DIR)} in dataset/")
+
+
+@pytest.fixture(params=["cpu", "gpu"])
+def use_gpu(request):
+    if request.param == "gpu" and not CUPY_AVAILABLE:
+        pytest.skip("needs a GPU")
+    return request.param == "gpu"
+
+
+@slow
+def test_bulk(use_gpu):
+    assert compare_bulk(use_gpu=use_gpu)
+
+
+@slow
+def test_scrnaseq(use_gpu):
+    assert compare_scrnaseq(use_gpu=use_gpu)
+
+
+@slow
+def test_scrnaseq_real(use_gpu):
+    _need(SCRNASEQ_FULL_INPUT, os.path.join(SCRNASEQ_CT_RES_FULL, "output.h5ad"))
+    assert compare_scrnaseq_real(reference=SCRNASEQ_CT_RES_FULL, use_gpu=use_gpu)
+
+
+@slow
+def test_cosmx(use_gpu):
+    _need(COSMX_INPUT)
+    assert compare_cosmx(use_gpu=use_gpu)
+
+
+@slow
+def test_visium(use_gpu):
+    _need(VISIUM_INPUT, os.path.join(VISIUM_OUTPUT, "output.h5ad"))
+    assert compare_visium(use_gpu=use_gpu)
+
+
+@pytest.mark.parametrize("bad", [np.nan, 1e-6])
+def test_comparison_catches_a_wrong_result(bad):
+    good = {k: np.ones((2, 3)) for k in ("beta", "se", "zscore", "pvalue")}
+    assert compare_results(good, good, "a", "a")
+    for key in good:
+        wrong = {k: v.copy() for k, v in good.items()}
+        wrong[key][0, 0] += bad
+        assert not compare_results(good, wrong, "a", "b")
 
 
 def main():
@@ -725,12 +780,12 @@ Examples:
     # CPU tests
     if not args.gpu_only:
         if args.bulk or args.all:
-            results.append(("Bulk (CPU)", test_bulk(args.n_bulk, use_gpu=False, input_file=args.input_file)))
+            results.append(("Bulk (CPU)", compare_bulk(args.n_bulk, use_gpu=False, input_file=args.input_file)))
         if args.scrnaseq or args.all:
-            results.append(("scRNA-seq Simulated (CPU)", test_scrnaseq(args.n_cells, use_gpu=False)))
+            results.append(("scRNA-seq Simulated (CPU)", compare_scrnaseq(args.n_cells, use_gpu=False)))
         if args.scrnaseq_real:
             label = f"scRNA-seq Real {'CD4T' if args.cd4t else 'Full'} {'SC' if args.single_cell else 'CT'} (CPU)"
-            results.append((label, test_scrnaseq_real(
+            results.append((label, compare_scrnaseq_real(
                 input_file=scrnaseq_input,
                 reference=scrnaseq_ref,
                 cell_type_col=args.cell_type_col,
@@ -738,13 +793,13 @@ Examples:
                 use_gpu=False
             )))
         if args.visium:
-            results.append(("Visium (CPU)", test_visium(
+            results.append(("Visium (CPU)", compare_visium(
                 input_file=args.input_file,
                 reference=args.reference,
                 use_gpu=False
             )))
         if args.cosmx:
-            results.append(("CosMx (CPU)", test_cosmx(args.n_cosmx, use_gpu=False, input_file=args.input_file)))
+            results.append(("CosMx (CPU)", compare_cosmx(args.n_cosmx, use_gpu=False, input_file=args.input_file)))
 
     # GPU tests
     if args.gpu or args.gpu_only:
@@ -753,12 +808,12 @@ Examples:
         print("=" * 70)
 
         if args.bulk or args.all:
-            results.append(("Bulk (GPU)", test_bulk(args.n_bulk, use_gpu=True, input_file=args.input_file)))
+            results.append(("Bulk (GPU)", compare_bulk(args.n_bulk, use_gpu=True, input_file=args.input_file)))
         if args.scrnaseq or args.all:
-            results.append(("scRNA-seq Simulated (GPU)", test_scrnaseq(args.n_cells, use_gpu=True)))
+            results.append(("scRNA-seq Simulated (GPU)", compare_scrnaseq(args.n_cells, use_gpu=True)))
         if args.scrnaseq_real:
             label = f"scRNA-seq Real {'CD4T' if args.cd4t else 'Full'} {'SC' if args.single_cell else 'CT'} (GPU)"
-            results.append((label, test_scrnaseq_real(
+            results.append((label, compare_scrnaseq_real(
                 input_file=scrnaseq_input,
                 reference=scrnaseq_ref,
                 cell_type_col=args.cell_type_col,
@@ -766,13 +821,13 @@ Examples:
                 use_gpu=True
             )))
         if args.visium:
-            results.append(("Visium (GPU)", test_visium(
+            results.append(("Visium (GPU)", compare_visium(
                 input_file=args.input_file,
                 reference=args.reference,
                 use_gpu=True
             )))
         if args.cosmx:
-            results.append(("CosMx (GPU)", test_cosmx(args.n_cosmx, use_gpu=True, input_file=args.input_file)))
+            results.append(("CosMx (GPU)", compare_cosmx(args.n_cosmx, use_gpu=True, input_file=args.input_file)))
 
     # Summary
     print("\n" + "=" * 70)

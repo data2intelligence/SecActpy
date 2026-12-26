@@ -32,6 +32,7 @@ import time
 
 from scipy.sparse import diags as _sp_diags
 
+from .gene_symbols import rm_duplicates, transfer_symbol
 from .ridge import ridge
 
 __all__ = [
@@ -1599,11 +1600,8 @@ def secact_activity_inference_scrnaseq(
     gc.collect()
 
     # --- Step 2: Standardize gene symbols ---
-    # Convert to uppercase (matching R's .transfer_symbol)
-    gene_names = [g.upper() for g in gene_names]
-
-    # Remove version numbers (e.g., "GENE.1" -> "GENE")
-    gene_names = [g.split('.')[0] if '.' in g else g for g in gene_names]
+    # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
+    gene_names = list(transfer_symbol(gene_names))
 
     # --- Step 3: Handle duplicates (keep highest mean) ---
     if len(gene_names) != len(set(gene_names)):
@@ -2286,11 +2284,8 @@ def secact_activity_inference_st(
         print(f"  After removing zero genes: {len(gene_names)} genes")
 
     # --- Step 3: Standardize gene symbols ---
-    # Convert to uppercase (matching R's .transfer_symbol)
-    gene_names = [g.upper() for g in gene_names]
-
-    # Remove version numbers (e.g., "GENE.1" -> "GENE")
-    gene_names = [g.split('.')[0] if '.' in g else g for g in gene_names]
+    # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
+    gene_names = list(transfer_symbol(gene_names))
 
     # --- Step 4: Handle duplicates (keep highest sum) ---
     if len(gene_names) != len(set(gene_names)):
@@ -2467,7 +2462,14 @@ def secact_activity_inference_st(
             raise ValueError("input_control format not recognized")
 
         # Standardize control gene names
-        ctrl_gene_names = [g.upper().split('.')[0] for g in ctrl_gene_names]
+        # Then, as SecAct R: drop all-zero genes, and of rows sharing a symbol keep the largest,
+        # before the control is normalized
+        sums = np.asarray(ctrl_counts.sum(axis=1)).ravel()
+        nonzero = np.flatnonzero(sums > 0)
+        ctrl_gene_names = transfer_symbol(np.asarray(ctrl_gene_names, dtype=object)[nonzero])
+        keep = rm_duplicates(ctrl_gene_names, row_sums=sums[nonzero])
+        ctrl_gene_names = list(ctrl_gene_names[keep])
+        ctrl_counts = (ctrl_counts.tocsr() if sparse.issparse(ctrl_counts) else ctrl_counts)[nonzero[keep]]
 
         # Normalize and log2 transform control
         if sparse.issparse(ctrl_counts):

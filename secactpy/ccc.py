@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
+from .gene_symbols import transfer_symbol
 from .inference import secact_activity_inference
 from .signature import load_signature
 
@@ -85,7 +86,7 @@ def _extract_counts(adata, cell_type_col, condition_col):
         if col is not None and col not in obs.columns:
             raise ValueError(f"Column '{col}' not in adata.obs (have {list(obs.columns)}).")
 
-    gene_names = [g.upper().split(".")[0] for g in gene_names]
+    gene_names = list(transfer_symbol(gene_names))      # as SecAct R
     if len(gene_names) != len(set(gene_names)):
         gene_means = (np.asarray(counts.mean(axis=1)).ravel()
                       if sparse.issparse(counts) else counts.mean(axis=1))
@@ -180,7 +181,7 @@ exp_fraction_case_cutoff, padj_cutoff, min_cells
     # Secreted-protein names = signature columns
     sig = load_signature(sig_matrix) if isinstance(sig_matrix, str) else sig_matrix
     sps = [s for s in (sig.columns if hasattr(sig, "columns") else sig)]
-    sp_upper = [str(s).upper() for s in sps]
+    sp_names = [str(s) for s in sps]
 
     # cell types present (in both conditions when applicable)
     if condition_col is None:
@@ -200,7 +201,7 @@ exp_fraction_case_cutoff, padj_cutoff, min_cells
         return case, control
 
     # SP genes actually measured
-    sp_gene_rows = [(g, gene_index[g]) for g in sp_upper if g in gene_index]
+    sp_gene_rows = [(g, gene_index[g]) for g in sp_names if g in gene_index]
     sp_gene_names = [g for g, _ in sp_gene_rows]
     sp_gene_idx = np.asarray([i for _, i in sp_gene_rows], dtype=int)
 

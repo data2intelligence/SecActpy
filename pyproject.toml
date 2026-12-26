@@ -7,7 +7,7 @@ name = "secactpy"
 version = "0.4.1"
 description = "Secreted Protein Activity Inference using Ridge Regression"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "GPL-3.0-only"}
 authors = [
     {name = "Seongyong Park", email = "seongyong.park@nih.gov"},
     {name = "Beibei Ru"},
@@ -31,7 +31,7 @@ keywords = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
@@ -65,7 +65,7 @@ gpu-cuda11 = [
 ]
 # Everything the full test suite needs (the visualization tests need plotly).
 dev = [
-    "pytest>=7.0.0",
+    "pytest>=7.2.0",
     "pytest-cov>=4.0.0",
     "black>=23.0.0",
     "ruff>=0.1.0",
@@ -101,6 +101,7 @@ secactpy = "secactpy.cli:main"
 secactpy-app = "secactpy.app:run_app"
 
 [tool.setuptools]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 include-package-data = false
 
 # Discover every subpackage (secactpy.app, .app.callbacks, .app.layouts, .data, ...):
@@ -112,7 +113,8 @@ include = ["secactpy*"]
 # would exceed PyPI's 100 MB file limit. load_signature("lincytosig") downloads it on
 # first use from a pinned commit and verifies its SHA-256 (secactpy/signature.py).
 [tool.setuptools.package-data]
-"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz"]
+"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz",
+                   "NCBI_20251008_gene_result_alias2symbol.csv.gz"]
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["man/secactpy.1"]
@@ -140,4 +142,6 @@ python_files = ["test_*.py"]
 # marked "slow" and skipped by default: they take about an hour on 8 cores. Run them with
 # `pytest -m slow` (the last -m wins).
 addopts = '-v --tb=short -m "not slow"'
+# A test that returns a value instead of asserting would always pass.
+filterwarnings = ["error::pytest.PytestReturnNotNoneWarning"]
 markers = ["slow: benchmark-sized test, skipped by default; run with pytest -m slow"]

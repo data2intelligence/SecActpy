@@ -36,6 +36,7 @@ from typing import Any, Optional, Union
 
 import numpy as np
 from scipy import sparse as sps
+from .gene_symbols import transfer_symbol
 from .batch import (
     StreamingResultWriter,
     _compute_projection_components,
@@ -972,9 +973,8 @@ def _resolve_and_prepare_genes(
     # Resolve gene names
     gene_names = reader.resolve_gene_names(verbose=verbose)
 
-    # Standardize (uppercase, remove version numbers)
-    gene_names = [g.upper() for g in gene_names]
-    gene_names = [g.split(".")[0] if "." in g else g for g in gene_names]
+    # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
+    gene_names = list(transfer_symbol(gene_names))
 
     # Handle duplicates: need to estimate gene means from a small sample
     if len(gene_names) != len(set(gene_names)):
