@@ -4,7 +4,7 @@
 
 [![PyPI version](https://badge.fury.io/py/secactpy.svg)](https://pypi.org/project/secactpy/)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Tests](https://github.com/data2intelligence/SecActPy/actions/workflows/test.yml/badge.svg)](https://github.com/data2intelligence/SecActPy/actions/workflows/test.yml)
 [![Docker](https://img.shields.io/docker/pulls/psychemistz/secactpy)](https://hub.docker.com/r/psychemistz/secactpy)
 
@@ -367,7 +367,9 @@ If you use SecActPy in your research, please cite:
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+GNU General Public License version 3 only (GPL-3.0-only) - see [LICENSE](LICENSE). Code and data from
+other projects are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Releases up to 0.4.1
+were published under the MIT licence.
 
 ## Changelog
 

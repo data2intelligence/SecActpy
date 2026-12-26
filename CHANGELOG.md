@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The licence is GPL-3.0-only (was MIT). SecActPy follows SecAct's R code and ships its signature
+  and gene alias table, and CytoSig's signature; both projects are GPL-3.
+
 ### Fixed
 - Gene names are resolved as SecAct R does (`transferSymbol`, `rm_duplicates`): each data
   gene is mapped through SecAct's NCBI alias table, and of rows that share a symbol the one
