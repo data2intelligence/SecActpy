@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `secact_activity_inference_scrnaseq`, `secact_activity_inference_st` (the control sample
   included, which also drops all-zero genes before it is normalized), the streaming path and
   `secact_ccc_scrnaseq`. Results change where names differed.
+- A data gene that the signature has under the same name keeps its own row. The alias table gives
+  some old names to another gene (`CIR1` to `UBE2V1`, `MPP6` to `MPHOSPH6`), and it renames 54
+  CytoSig genes that would then no longer match. SecAct R renames every data gene, so results
+  differ from it when the data has both names of such a pair and the renamed row is the larger,
+  and with CytoSig.
 
 ## [0.4.1] - 2026-12-16
 

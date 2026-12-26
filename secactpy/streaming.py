@@ -36,7 +36,7 @@ from typing import Any, Optional, Union
 
 import numpy as np
 from scipy import sparse as sps
-from .gene_symbols import transfer_symbol
+from .gene_symbols import map_to_panel
 from .batch import (
     StreamingResultWriter,
     _compute_projection_components,
@@ -968,13 +968,16 @@ def _resolve_and_prepare_genes(
     common_gene_idx : ndarray
         Indices into gene_names for common genes.
     """
-    from .inference import _prepare_signature_for_sparse
+    from .inference import _load_sig_matrix, _prepare_signature_for_sparse
 
     # Resolve gene names
     gene_names = reader.resolve_gene_names(verbose=verbose)
 
     # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
-    gene_names = list(transfer_symbol(gene_names))
+    # (names the signature uses are kept)
+    sig_matrix = _load_sig_matrix(sig_matrix, verbose=verbose)
+    gene_names, displaced = map_to_panel(gene_names, sig_matrix.index)
+    gene_names = list(gene_names)
 
     # Handle duplicates: need to estimate gene means from a small sample
     if len(gene_names) != len(set(gene_names)):
@@ -992,6 +995,7 @@ def _resolve_and_prepare_genes(
             gene_means = np.asarray(sample_chunk.mean(axis=0)).ravel()
         else:
             gene_means = np.mean(sample_chunk, axis=0)
+        gene_means = np.where(displaced, -np.inf, gene_means)
 
         gene_to_best_idx = {}
         for idx, gene in enumerate(gene_names):

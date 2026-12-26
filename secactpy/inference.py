@@ -32,7 +32,7 @@ import time
 
 from scipy.sparse import diags as _sp_diags
 
-from .gene_symbols import rm_duplicates, transfer_symbol
+from .gene_symbols import map_to_panel, rm_duplicates
 from .ridge import ridge
 
 __all__ = [
@@ -1601,7 +1601,10 @@ def secact_activity_inference_scrnaseq(
 
     # --- Step 2: Standardize gene symbols ---
     # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
-    gene_names = list(transfer_symbol(gene_names))
+    # (names the signature uses are kept)
+    sig_matrix = _load_sig_matrix(sig_matrix, verbose=verbose)
+    gene_names, displaced = map_to_panel(gene_names, sig_matrix.index)
+    gene_names = list(gene_names)
 
     # --- Step 3: Handle duplicates (keep highest mean) ---
     if len(gene_names) != len(set(gene_names)):
@@ -1613,6 +1616,7 @@ def secact_activity_inference_scrnaseq(
             gene_means = np.asarray(counts.mean(axis=1)).ravel()
         else:
             gene_means = np.mean(counts, axis=1)
+        gene_means = np.where(displaced, -np.inf, gene_means)
 
         # Keep best duplicate
         gene_to_best_idx = {}
@@ -2285,7 +2289,10 @@ def secact_activity_inference_st(
 
     # --- Step 3: Standardize gene symbols ---
     # SecAct R's transferSymbol(): NCBI alias -> symbol, case-sensitive, no version stripping
-    gene_names = list(transfer_symbol(gene_names))
+    # (names the signature uses are kept)
+    sig_matrix = _load_sig_matrix(sig_matrix, verbose=verbose)
+    gene_names, displaced = map_to_panel(gene_names, sig_matrix.index)
+    gene_names = list(gene_names)
 
     # --- Step 4: Handle duplicates (keep highest sum) ---
     if len(gene_names) != len(set(gene_names)):
@@ -2296,6 +2303,7 @@ def secact_activity_inference_st(
             gene_sums = np.asarray(counts.sum(axis=1)).ravel()
         else:
             gene_sums = np.sum(counts, axis=1)
+        gene_sums = np.where(displaced, -np.inf, gene_sums)
 
         gene_to_best_idx = {}
         for idx, gene in enumerate(gene_names):
@@ -2466,8 +2474,9 @@ def secact_activity_inference_st(
         # before the control is normalized
         sums = np.asarray(ctrl_counts.sum(axis=1)).ravel()
         nonzero = np.flatnonzero(sums > 0)
-        ctrl_gene_names = transfer_symbol(np.asarray(ctrl_gene_names, dtype=object)[nonzero])
-        keep = rm_duplicates(ctrl_gene_names, row_sums=sums[nonzero])
+        ctrl_gene_names, displaced = map_to_panel(
+            np.asarray(ctrl_gene_names, dtype=object)[nonzero], sig_matrix.index)
+        keep = rm_duplicates(ctrl_gene_names, row_sums=np.where(displaced, -np.inf, sums[nonzero]))
         ctrl_gene_names = list(ctrl_gene_names[keep])
         ctrl_counts = (ctrl_counts.tocsr() if sparse.issparse(ctrl_counts) else ctrl_counts)[nonzero[keep]]
 

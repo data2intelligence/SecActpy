@@ -71,7 +71,9 @@ def test_st_with_a_control_that_has_a_duplicate(data):
         return pd.DataFrame(c.T, index=g, columns=[f"s{i}" for i in range(c.shape[0])])
     ctrl = np.random.default_rng(1).poisson(3.0, (30, 400)).astype(float) + 1
     low = np.full((1, 30), .1)
-    dup = pd.concat([frame(old, ctrl), pd.DataFrame(low, index=[new[0]], columns=[f"s{i}" for i in range(30)])])
+    amap, taken = _alias_map(), set(old) | set(new) | set(sig.index)
+    other = next(a for a, s in amap.items() if s in new[:60] and a not in taken)      # a second older name
+    dup = pd.concat([frame(old, ctrl), pd.DataFrame(low, index=[other], columns=[f"s{i}" for i in range(30)])])
     _same(secact_activity_inference_st(frame(old, counts), input_control=dup, **kw),
           secact_activity_inference_st(frame(new, counts), input_control=frame(new, ctrl), **kw))
 

@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
-from .gene_symbols import transfer_symbol
+from .gene_symbols import map_to_panel
 from .inference import secact_activity_inference
 from .signature import load_signature
 
@@ -59,11 +59,11 @@ def _benjamini_hochberg(pvals: np.ndarray) -> np.ndarray:
     return out
 
 
-def _extract_counts(adata, cell_type_col, condition_col):
+def _extract_counts(adata, cell_type_col, condition_col, proteins=()):
     """AnnData -> (counts genes×cells, gene_names, obs DataFrame).
 
-    Prefers raw counts (``adata.raw.X`` then ``adata.X``); uppercases and
-    version-strips gene symbols and drops duplicate symbols (keeping the
+    Prefers raw counts (``adata.raw.X`` then ``adata.X``); maps gene names to current
+    symbols except those in ``proteins`` and drops duplicate symbols (keeping the
     highest-mean copy), mirroring ``secact_activity_inference_scrnaseq``.
     """
     if isinstance(adata, str):
@@ -86,10 +86,12 @@ def _extract_counts(adata, cell_type_col, condition_col):
         if col is not None and col not in obs.columns:
             raise ValueError(f"Column '{col}' not in adata.obs (have {list(obs.columns)}).")
 
-    gene_names = list(transfer_symbol(gene_names))      # as SecAct R
+    gene_names, displaced = map_to_panel(gene_names, proteins)      # as SecAct R
+    gene_names = list(gene_names)
     if len(gene_names) != len(set(gene_names)):
         gene_means = (np.asarray(counts.mean(axis=1)).ravel()
                       if sparse.issparse(counts) else counts.mean(axis=1))
+        gene_means = np.where(displaced, -np.inf, gene_means)
         best: dict[str, int] = {}
         for idx, g in enumerate(gene_names):
             if g not in best or gene_means[idx] > gene_means[best[g]]:
@@ -173,15 +175,15 @@ exp_fraction_case_cutoff, padj_cutoff, min_cells
     if condition_col is not None and (condition_case is None or condition_control is None):
         raise ValueError("condition_case and condition_control are required when condition_col is set.")
 
-    counts, gene_names, obs = _extract_counts(adata, cell_type_col, condition_col)
-    gene_index = {g: i for i, g in enumerate(gene_names)}
-    ct_vec = obs[cell_type_col].astype(str).values
-    cond_vec = obs[condition_col].astype(str).values if condition_col else None
-
     # Secreted-protein names = signature columns
     sig = load_signature(sig_matrix) if isinstance(sig_matrix, str) else sig_matrix
     sps = [s for s in (sig.columns if hasattr(sig, "columns") else sig)]
     sp_names = [str(s) for s in sps]
+
+    counts, gene_names, obs = _extract_counts(adata, cell_type_col, condition_col, sp_names)
+    gene_index = {g: i for i, g in enumerate(gene_names)}
+    ct_vec = obs[cell_type_col].astype(str).values
+    cond_vec = obs[condition_col].astype(str).values if condition_col else None
 
     # cell types present (in both conditions when applicable)
     if condition_col is None:
