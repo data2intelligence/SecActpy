@@ -5,6 +5,18 @@ All notable changes to SecActPy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Gene names are resolved as SecAct R does (`transferSymbol`, `rm_duplicates`): each data
+  gene is mapped through SecAct's NCBI alias table, and of rows that share a symbol the one
+  with the largest total is kept. Names were uppercased and cut at the first dot instead,
+  which lost genes such as `C1orf159` and left older names unmatched; z-scores differed from
+  SecAct R by up to 2.2 on a 500-cell test, now 3e-13. Applies to
+  `secact_activity_inference_scrnaseq`, `secact_activity_inference_st` (the control sample
+  included, which also drops all-zero genes before it is normalized), the streaming path and
+  `secact_ccc_scrnaseq`. Results change where names differed.
+
 ## [0.4.1] - 2026-12-16
 
 ### Fixed

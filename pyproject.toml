@@ -112,7 +112,8 @@ include = ["secactpy*"]
 # would exceed PyPI's 100 MB file limit. load_signature("lincytosig") downloads it on
 # first use from a pinned commit and verifies its SHA-256 (secactpy/signature.py).
 [tool.setuptools.package-data]
-"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz"]
+"secactpy.data" = ["SecAct.tsv.gz", "CytoSig.tsv.gz",
+                   "NCBI_20251008_gene_result_alias2symbol.csv.gz"]
 
 [tool.setuptools.data-files]
 "share/man/man1" = ["man/secactpy.1"]
